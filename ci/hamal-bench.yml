@@ -1,0 +1,129 @@
+# hamal の .github/workflows/bench.yml に置く（bench では使わない。ここに置くのは計測スクリプトと一緒に管理するため）。
+# hamal の main への push ごとに minrt128 / 256 / 512 を submodule の sim で計測し、結果を bench の data/ に push する。
+# 前提: hamal に simulator の submodule（パス simulator）、hamal の secret BENCH_DEPLOY_KEY（bench の書き込み可の deploy key の秘密鍵）。
+name: bench
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 計測する hamal の commit（空なら main の先頭）。simulator の submodule を持つ commit に限る
+        required: false
+
+# 実行中 1 + 待ち 1。新しい待ちが古い待ちを置き換えるので、常に最新の commit が測られ、間の commit は抜ける。
+# test.yml とは別の group にして、テストを待たせない
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    # 512 は 1 時間超の見込み。GitHub の上限 6 時間を下回るところで打ち切る（打ち切ったサイズは skip）
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['128', '256', '512']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          submodules: true
+          path: hamal
+      - uses: actions/checkout@v7
+        with:
+          repository: cpuex26-5/bench
+          path: bench
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: "9.14.1"
+          cabal-version: latest
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc-9.14.1-${{ hashFiles('hamal/cabal.project.freeze') }}
+          restore-keys: ${{ runner.os }}-ghc-9.14.1-
+      - run: cabal update && cabal build exe:hamal
+        working-directory: hamal
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: bench/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: bench/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: bench
+      # ISA_VERSION はその commit の minrt.yml から取る（無ければ v0.1.0）
+      - run: echo "ISA_VERSION=$(node bench/scripts/measure.ts isa-version --hamal hamal)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        id: isa-cache
+        with:
+          path: ~/.cargo/bin/isa
+          key: ${{ runner.os }}-isa-${{ env.ISA_VERSION }}
+      - if: steps.isa-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/cpuex26-5/isa --tag "$ISA_VERSION"
+      - run: make -C hamal/simulator CXX=clang++ sim
+      # sim が exit ≠ 0 ならこの step が失敗し、このサイズは記録されない
+      - run: >-
+          node bench/scripts/measure.ts run --hamal hamal
+          --compiler "$(cd hamal && cabal list-bin exe:hamal)"
+          --sim hamal/simulator --size ${{ matrix.size }} --out results/${{ matrix.size }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.size }}
+          path: results/
+
+  publish:
+    needs: measure
+    # 一部のサイズが失敗・時間切れでも、計測できたサイズを記録する
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          path: hamal
+      # deploy key での push は bench の pages.yml を起動する（GITHUB_TOKEN での push は起動しない）
+      - uses: actions/checkout@v7
+        with:
+          repository: cpuex26-5/bench
+          path: bench
+          ssh-key: ${{ secrets.BENCH_DEPLOY_KEY }}
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: bench/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: bench/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: bench
+      # 全サイズ失敗なら artifact が無い。そのときは record が何も記録しない
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: result-*
+          merge-multiple: true
+          path: results
+      - run: node bench/scripts/measure.ts record --hamal hamal --results results --data bench/data
+      # 手元の遡り計測と同時に push しても、1 点 1 ファイルなので rebase で衝突しない
+      - working-directory: bench
+        run: |
+          git add data
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "data: hamal $(git -C ../hamal log -1 --format='%h %s')"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

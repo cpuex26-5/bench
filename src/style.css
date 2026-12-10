@@ -1,0 +1,203 @@
+/* 配色は Flexoki（https://stephango.com/flexoki）。明るい表示は accent の 600 段、暗い表示は 400 段を基本にする */
+:root {
+  color-scheme: light;
+  --bg:#FFFCF0; --bg2:#F2F0E5; --line:#DAD8CE; --rule:#CECDC3; --rule3:#E6E4D9; --grid:#E6E4D9;
+  --ink:#100F0F; --ink2:#6F6E69; --ink3:#878580; --dim:rgba(255,252,240,.75);
+  --cycle:#66800B; --instr:#5E409D; --sim:#100F0F; --link:#24837B;
+  --k-mem:#BC5215; --k-int:#4385BE; --k-fp:#87285E; --k-br:#D0A215;
+  --sans:"IBM Plex Sans", "IBM Plex Sans JP", sans-serif;
+  --mono:"IBM Plex Mono", "IBM Plex Sans JP", monospace;
+  --fs:13px; --fs-ht:16px; --w-num:500; --w-h:600;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg:#100F0F; --bg2:#1C1B1A; --line:#343331; --rule:#403E3C; --rule3:#282726; --grid:#282726;
+    --ink:#CECDC3; --ink2:#878580; --ink3:#6F6E69; --dim:rgba(16,15,15,.75);
+    --cycle:#879A39; --instr:#8B7EC8; --sim:#CECDC3; --link:#3AA99F;
+    --k-mem:#BC5215; --k-int:#4385BE; --k-fp:#A02F6F; --k-br:#BE9207;
+  }
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+/* display を指定した要素（.seg button の all:unset など）でも hidden 属性で消えるように */
+[hidden] { display:none !important; }
+html, body { background:var(--line); color:var(--ink); }
+body { font:var(--fs)/1.45 var(--sans); }
+code { font-family:var(--mono); }
+button { font:inherit; }
+a { color:inherit; }
+
+/* 盤面: 1 画面を細い線で仕切る。左上にグラフ、右に選んだ点の数字、左下に命令の内訳。
+   区画の中はスクロールさせない。画面に収まらなければページごとスクロールし、余った高さはグラフが受け持つ */
+.board { --px:18px; min-height:100vh; display:grid; gap:1px;
+  grid-template-columns:minmax(0,1fr) 550px; grid-template-rows:50px minmax(380px,1fr) auto;
+  grid-template-areas:"head head" "plot nums" "mix nums"; }
+.cell { background:var(--bg); padding:13px var(--px); min-width:0; }
+/* 左の列が命令の内訳を 2 列で出せない幅では、上から順に積む */
+@media (max-width:1139px) {
+  .board { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 520px auto auto;
+    grid-template-areas:"head" "plot" "nums" "mix"; }
+}
+@media (max-width:639px) {
+  .board { --px:14px; grid-template-rows:auto 480px auto auto; }
+}
+
+header { grid-area:head; display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; min-height:50px; padding:8px var(--px); }
+@media (max-width:639px) {
+  header .repo { order:1; flex-basis:100%; }
+}
+header h1 { font-size:16px; font-weight:var(--w-h); white-space:nowrap; }
+header .repo { color:var(--ink2); font-size:12.5px; }
+header .repo a { text-decoration-color:color-mix(in srgb, var(--ink2) 45%, transparent); text-underline-offset:3px; }
+.seg { display:inline-flex; gap:2px; background:var(--bg2); padding:2px; border-radius:6px; }
+.seg button { all:unset; cursor:pointer; padding:2px 12px; border-radius:4px; font-size:13px; color:var(--ink2); white-space:nowrap; transition:background-color .18s, color .18s, box-shadow .18s; }
+.seg button:disabled { cursor:default; opacity:.4; }
+.seg button[aria-pressed=true] { background:var(--bg); color:var(--ink); font-weight:600; box-shadow:0 0 0 1px var(--rule); }
+.seg button:focus-visible, .raw:focus-visible, .sha:focus-visible { outline:2px solid var(--link); outline-offset:1px; }
+header .seg { margin-left:auto; }
+.seg:empty { display:none; }
+
+/* グラフ。高さは盤面の格子で決める（size の container にして、中身の大きさを行の高さに効かせない）。
+   --ml はグラフの左の余白で、plot.ts が幅に応じて決める */
+.plot { grid-area:plot; container:plot / size; --ml:76px; position:relative; display:flex; flex-direction:column; padding:10px 0; overflow:hidden; }
+.readout { display:flex; align-items:center; flex-wrap:wrap; gap:2px 18px; padding:0 var(--px) 2px var(--ml); min-height:30px; font-size:12.5px; color:var(--ink2); }
+.readout .k { display:inline-flex; align-items:baseline; gap:6px; white-space:nowrap; }
+.readout .k i { display:inline-block; width:16px; height:3px; border-radius:1px; transform:translateY(-4px); }
+.readout .k .dot { width:8px; height:8px; border-radius:50%; background:var(--sim); transform:translateY(0); }
+.readout .k b { color:var(--ink); font:var(--w-num) 15px var(--mono); }
+.readout .who { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 0; }
+.readout .who code { color:var(--ink); }
+.readout .who .tag { color:var(--sim); font-weight:600; }
+#main { display:block; width:100%; flex:1 1 auto; min-height:0; touch-action:pan-y; user-select:none; cursor:grab; }
+#main.grabbing { cursor:grabbing; }
+#ov { display:block; width:100%; height:30px; flex:none; margin-top:4px; }
+.hint { padding:4px var(--px) 0 var(--ml); font-size:11.5px; color:var(--ink3); }
+#presets { margin-left:auto; }
+/* 幅が足りなければ 2 行に: 1 行目は凡例と値、2 行目はマウスを置いた点の commit と表示範囲のボタン */
+@container plot (width < 1100px) {
+  .readout::after { content:""; flex-basis:100%; order:1; }
+  .readout .who, #presets { order:2; }
+}
+/* 狭い画面: 凡例と値 / commit / sim の凡例と表示範囲のボタン。文字は軸に揃えず区画の端から */
+@container plot (width < 560px) {
+  .readout { gap:2px 14px; padding-left:var(--px); }
+  .readout .who { flex-basis:100%; }
+  .readout .ks, #presets { order:3; }
+  .hint { padding-left:var(--px); }
+  .seg button { padding:2px 9px; }
+}
+svg text { font:11px var(--mono); fill:var(--ink2); }
+svg text.lg { font:var(--w-h) 13px var(--sans); fill:var(--ink); }
+
+/* 読み込み中・データが無いとき */
+.state { position:absolute; inset:0; display:grid; place-items:center; background:var(--bg); color:var(--ink2); font-size:14px; }
+
+/* 10^n: 仮数・×10・指数は同じ太さ */
+.sci .tx { font-size:.72em; margin-left:.12em; }
+.sci sup { font-size:.64em; vertical-align:0; position:relative; top:-.7em; margin-left:.04em; }
+
+/* 区画の見出し */
+.hd { display:flex; align-items:baseline; gap:10px; border-bottom:1.5px solid var(--ink); padding-bottom:6px; margin:0 0 9px; }
+.ht { font-size:var(--fs-ht); font-weight:var(--w-h); letter-spacing:.01em; }
+.hn { margin-left:auto; font-size:12.5px; color:var(--ink2); }
+.nm { font-family:var(--mono); }
+.raw { color:var(--link); font-size:12.5px; text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--link) 45%, transparent); text-underline-offset:3px; }
+
+/* 右: 選んだ点の数字 */
+.nums { grid-area:nums; container:nums / inline-size; padding-top:16px; }
+.nums section { margin-top:18px; }
+/* 上から積んだときに幅があれば、実行環境と sim の設定を右に並べる。左は盤面の右の列と同じ幅（式が 1 行に収まる） */
+@container nums (width >= 960px) {
+  .ng { display:grid; grid-template-columns:514px minmax(0,1fr); column-gap:48px; align-items:start; }
+  .nb > section:first-child { margin-top:0; }
+}
+.cm { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.cm .msg { font-size:calc(var(--fs-ht) + 2px); font-weight:var(--w-h); }
+.cm .sha { color:var(--ink3); text-decoration:none; }
+.cm .sha:hover { color:var(--ink2); text-decoration:underline; }
+.cm .tag { font-size:12px; color:var(--sim); border:1px solid var(--sim); border-radius:999px; padding:0 8px; font-weight:600; }
+.swap { animation:swap .22s ease-out; }
+@keyframes swap { from { opacity:.25; transform:translateY(3px); } to { opacity:1; transform:none; } }
+/* IPC = instr count / cycle。数字の上の線は、グラフの線と同じ色。右端の項は線を残りの幅まで伸ばす */
+.feq { display:flex; align-items:flex-start; gap:14px; }
+.feq .f { flex:none; border-top:3px solid var(--rule); padding-top:6px; }
+.feq .f.k0 { border-top-color:var(--cycle); }
+.feq .f.k1 { border-top-color:var(--instr); }
+.feq > :last-child { flex:1 1 auto; min-width:0; }
+.feq .l { font-size:13px; font-weight:600; }
+.feq .v { font:var(--w-num) 27px/1.2 var(--mono); letter-spacing:-.02em; }
+.feq .x { font:13.5px var(--mono); color:var(--ink2); margin-top:2px; }
+.feq .op { font-size:24px; color:var(--ink3); padding-top:32px; }
+.un { font:500 14px var(--sans); color:var(--ink2); margin-left:5px; letter-spacing:0; display:inline-block; white-space:nowrap; }
+.fl { display:flex; align-items:baseline; gap:14px; margin-top:12px; padding-top:8px; border-top:1px solid var(--rule3); }
+.fl .l { color:var(--ink2); font-size:12.5px; }
+.fl .v { font:var(--w-num) 23px var(--mono); }
+
+/* 表 */
+.tb { width:100%; border-collapse:collapse; }
+.tb th, .tb td { padding:3px 0 3px 12px; text-align:left; font-weight:400; white-space:nowrap; vertical-align:baseline; }
+.tb tr > :first-child { padding-left:0; }
+.tb thead th { font-size:11.5px; color:var(--ink2); padding-top:0; border-bottom:1px solid var(--rule); }
+.tb .r { text-align:right; }
+.tb td.r { font-family:var(--mono); }
+.u { font-family:var(--sans); color:var(--ink2); font-size:.86em; margin-left:.2em; }
+.lo { color:var(--ink2); }
+.rt th, .rt td { font-size:calc(var(--fs) + 1.5px); }
+.rt tbody tr:not(.grp) + tr > * { border-top:1px solid var(--rule3); }
+.rt tr.grp th { font-size:12px; font-weight:600; color:var(--ink2); padding-top:9px; }
+/* hit 率: 0〜100 % の棒をセルの背景に */
+.cb { position:relative; display:block; min-width:96px; padding-right:5px; }
+.cb i { position:absolute; left:0; top:12%; bottom:12%; background:color-mix(in srgb, var(--k) 30%, transparent); transition:width .35s cubic-bezier(.2,.7,.2,1); }
+.cb b, .cb .u { position:relative; }
+.cb b { font-weight:var(--w-num); }
+.envt th { color:var(--ink2); font-size:calc(var(--fs) + .5px); }
+.envt td { font:calc(var(--fs) + .5px) var(--mono); padding-left:24px; }
+.envt .chg { color:var(--sim); font-weight:600; }
+.cfgt { font:calc(var(--fs) - .5px)/1.38 var(--mono); }
+.cfgt td { padding:0 0 0 10px; }
+.cfgt td.k { color:var(--ink2); }
+.cfgt td.gap { padding-left:48px; }
+/* 狭い画面: 式は IPC（左辺）の後で折り返し、2 行目を「= instr count / cycle」に。表は少し詰める */
+@container nums (width < 500px) {
+  .feq { flex-wrap:wrap; row-gap:5px; }
+  .feq::after { content:""; flex-basis:100%; order:1; }
+  .feq > :not(:first-child) { order:2; }
+  .rt th, .rt td { font-size:var(--fs); }
+  .tb th, .tb td { padding-left:8px; }
+  .cb { min-width:80px; }
+  .cfgt td.gap { padding-left:24px; }
+}
+
+/* 左下: 命令の内訳 */
+.mix { grid-area:mix; container:mix / inline-size; }
+.stk { margin:2px 0 14px; }
+.sb { display:flex; height:14px; gap:2px; border-radius:2px; overflow:hidden; }
+.sb span { display:block; height:100%; transition:width .35s cubic-bezier(.2,.7,.2,1); }
+.lg { display:flex; flex-wrap:wrap; gap:4px 28px; margin-top:7px; }
+.lg .it { display:flex; align-items:baseline; white-space:nowrap; }
+.lg i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; }
+.lg .n { color:var(--ink2); margin-right:8px; }
+.lg b { font:var(--w-num) 16px var(--mono); }
+.lg .u { margin-left:2px; }
+/* 全命令を区画の幅に応じて 3・2・1 列に（列の数は detail.ts が --ncol を読んで行を配る）。
+   割合の棒は命令の種類の色で、全列で同じ目盛り */
+.cols { --ncol:3; display:grid; grid-template-columns:repeat(var(--ncol), minmax(0,1fr)); gap:24px; align-items:start; }
+@container mix (width < 820px) { .cols { --ncol:2; } }
+@container mix (width < 545px) { .cols { --ncol:1; } }
+.mh, .mr { display:grid; grid-template-columns:1.6em 5.2em minmax(64px,1fr) 7em; column-gap:6px; align-items:baseline; font-size:calc(var(--fs) - .5px); }
+.mh { font-size:11.5px; color:var(--ink2); padding-bottom:3px; border-bottom:1px solid var(--rule); }
+.mr { padding:2px 0; border-top:1px solid var(--rule3); background:var(--bg); }
+.mh + .mr { border-top:0; }
+.mh .r, .mr .pc, .mr .c { text-align:right; }
+.mr .rk { color:var(--ink3); font:11px var(--mono); }
+.mr .n { font-family:var(--mono); }
+.mr .c { font-family:var(--mono); }
+.mr .pc { position:relative; padding-right:5px; font-family:var(--mono); }
+.mr .pc i { position:absolute; left:0; top:12%; bottom:12%; background:color-mix(in srgb, var(--k) 34%, transparent); transition:width .35s cubic-bezier(.2,.7,.2,1); }
+.mr .pc b, .mr .pc .u { position:relative; }
+.mr .pc b { font-weight:var(--w-num); }
+
+@media (prefers-reduced-motion: reduce) {
+  .swap { animation:none; }
+  .seg button, .cb i, .sb span, .mr .pc i { transition:none; }
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>minrt bench</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/src/style.css">
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<div class="board">
+  <header class="cell">
+    <h1>minrt bench</h1>
+    <span class="repo"><a href="https://github.com/cpuex26-5/hamal">cpuex26-5/hamal</a> の commit ごとの minrt 実行結果</span>
+    <span class="seg" id="sizes" role="group" aria-label="サイズ"></span>
+  </header>
+
+  <section class="cell plot">
+    <div class="readout">
+      <span class="k"><i style="background:var(--cycle)"></i>cycle <b class="sci" id="rc"></b></span>
+      <span class="k"><i style="background:var(--instr)"></i>instr count <b class="sci" id="ri"></b></span>
+      <span class="k ks"><i class="dot"></i>sim を更新した点</span>
+      <span class="who" id="rw"></span>
+      <span class="seg" id="presets" role="group" aria-label="表示範囲"></span>
+    </div>
+    <svg id="main">
+      <defs><clipPath id="clip"><rect/></clipPath></defs>
+      <g id="layer"></g>
+      <rect id="hit" fill="transparent"/>
+    </svg>
+    <svg id="ov"><g id="ovl"></g></svg>
+    <div class="hint">ピンチ（マウスは ⌘ か Ctrl を押しながらスクロール）で拡大縮小、ドラッグか横スクロールで移動、ダブルクリックで全期間。クリックで点を選び、← → で隣の点へ。</div>
+    <p class="state" id="state">読み込み中…</p>
+  </section>
+
+  <section class="cell nums" id="nums"></section>
+  <section class="cell mix" id="mix"></section>
+</div>
+</body>
+</html>

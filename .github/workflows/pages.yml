@@ -1,0 +1,48 @@
+name: pages
+# data/*.json を hamal の commit 順に集約し、SPA をビルドして GitHub Pages に公開する。
+# hamal の bench.yml が deploy key で push したときも動く（GITHUB_TOKEN での push と違い、on-push を起動する）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      # 横軸の「commit 順」は hamal の main の first-parent 順。全履歴が要る
+      - uses: actions/checkout@v7
+        with:
+          repository: cpuex26-5/hamal
+          path: hamal
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # 形が外れたデータファイルがあればここで失敗する
+      - run: pnpm aggregate --hamal hamal --ref HEAD
+      - run: pnpm build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
