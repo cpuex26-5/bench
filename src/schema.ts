@@ -41,7 +41,7 @@ export type Env = z.infer<typeof Env>;
 // bench の data/<hamal の sha>.json。1 点 = hamal の 1 commit
 export const DataFile = Env.extend({
   hamal: z.object({ sha: Sha, subject: z.string(), committedAt: z.iso.datetime({ offset: true }) }),
-  results: z.strictObject({ '128': SimReport.optional(), '256': SimReport.optional(), '512': SimReport.optional() }),
+  results: z.partialRecord(Size, SimReport),
 });
 export type DataFile = z.infer<typeof DataFile>;
 

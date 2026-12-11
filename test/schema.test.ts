@@ -20,16 +20,17 @@ describe('DataFile', () => {
 
   test('accepts a report without server_py_time and with only some branch kinds', () => {
     const { server_py_time: _, ...rest } = report;
-    const parsed = DataFile.parse(file({ '512': { ...rest, branch: { jal: report.branch.jal } } }));
-    expect(parsed.results['512']?.server_py_time).toBeUndefined();
-    expect(parsed.results['512']?.branch.branch).toBeUndefined();
+    const parsed = DataFile.parse(file({ '256': { ...rest, branch: { jal: report.branch.jal } } }));
+    expect(parsed.results['256']?.server_py_time).toBeUndefined();
+    expect(parsed.results['256']?.branch.branch).toBeUndefined();
   });
 
   test('rejects a report measured without -t (no cycle_count)', () => {
     expect(() => DataFile.parse(file({ '128': { instr_count: 1, config: {} } }))).toThrow();
   });
 
-  test('rejects an unknown size', () => {
+  test('rejects a size it does not measure', () => {
+    expect(() => DataFile.parse(file({ '512': report }))).toThrow();
     expect(() => DataFile.parse(file({ '1024': report }))).toThrow();
   });
 

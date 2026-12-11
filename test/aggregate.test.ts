@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { aggregate } from '../src/aggregate.ts';
+import { aggregate } from '../scripts/site.ts';
 import { DataFile, type Size } from '../src/schema.ts';
 
 const report = JSON.parse(readFileSync(new URL('./fixtures/sim-report.json', import.meta.url), 'utf8'));
@@ -26,14 +26,14 @@ describe('aggregate', () => {
 
   test('takes prev from the previous point measured in the same size', () => {
     const bench = aggregate(
-      [point('a', '1', ['128', '512']), point('b', '2', ['128']), point('c', '3', ['128', '512'], 'v0.2.0')],
+      [point('a', '1', ['128', '256']), point('b', '2', ['128']), point('c', '3', ['128', '256'], 'v0.2.0')],
       [sha('a'), sha('b'), sha('c')],
     );
     const [a, b, c] = bench.points;
     expect(a?.prev).toEqual({});
     expect(b?.prev['128']?.simulator.sha).toBe(sha('1'));
-    expect(b?.prev['512']).toBeUndefined();
+    expect(b?.prev['256']).toBeUndefined();
     expect(c?.prev['128']).toEqual({ simulator: { sha: sha('2') }, isa: { version: 'v0.1.0' } });
-    expect(c?.prev['512']?.simulator.sha).toBe(sha('1'));
+    expect(c?.prev['256']?.simulator.sha).toBe(sha('1'));
   });
 });

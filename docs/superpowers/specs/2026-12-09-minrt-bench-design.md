@@ -1,8 +1,8 @@
 # minrt bench 設計
 
-状態: **設計完了、作者の承認待ち**（2026-12-09）。承認後に実装計画を立てる。
+状態: **実装済み**（2026-12-10）。2026-12-11 に minrt512 と直近 n 点のボタン、グラフの操作の説明文をやめ、hamal の submodule の位置（`external/`）に合わせた。
 
-合意した画面のモックアップ: [2026-12-09-minrt-bench-mock.html](2026-12-09-minrt-bench-mock.html)（値は架空。ブラウザで開くと操作できる。見た目（配置・配色・書体・大きさ）、操作感、アニメーションの時定数などはこれを正とする）。
+合意した画面のモックアップ: [2026-12-09-minrt-bench-mock.html](2026-12-09-minrt-bench-mock.html)（値は架空。ブラウザで開くと操作できる。見た目（配置・配色・書体・大きさ）、操作感、アニメーションの時定数などはこれを正とする。ただし 512 と直近ボタン、操作の説明文はモックより後にやめた）。
 
 ## 目的
 
@@ -12,7 +12,7 @@
 
 ## やること・やらないこと
 
-- やること: hamal の commit ごとに minrt128 / 256 / 512 を sim で実行し、その統計を記録して 1 ページの SPA で推移を見せる。
+- やること: hamal の commit ごとに minrt128 / 256 を sim で実行し、その統計を記録して 1 ページの SPA で推移を見せる。
 - やらないこと:
   - 任意の 2 点の差分表示、改善率の表示。
   - 出力 ppm の正しさの確認（hamal の `cabal test` で担保する）。
@@ -30,7 +30,7 @@
 ```
 hamal main に push
   └─ hamal: .github/workflows/bench.yml（concurrency: 実行中 1 + 待ち 1）
-       ├─ measure (matrix: 128 / 256 / 512、並列) … hamal と submodule の sim をビルドし、sim を -t -j で実行
+       ├─ measure (matrix: 128 / 256、並列) … hamal と submodule の sim・isa をビルドし、sim を -t -j で実行
        └─ publish … 成功したサイズの JSON を 1 点のデータファイルにまとめ、deploy key で bench に push
 bench main に push（CI からでも手元の遡り計測からでも）
   └─ bench: .github/workflows/pages.yml … データを集約 → SPA をビルド → GitHub Pages に公開
@@ -49,7 +49,7 @@ A を選んだ理由（作者の判断）: Actions は concurrency で並ぶの�
 ### 単位と simulator の扱い
 
 - **1 点 = hamal の 1 commit。**
-- simulator は **hamal の git submodule として固定**する（パス `simulator`。既存の `test.yml` が sim を `simulator` に checkout しているのに合わせる）。
+- simulator は **hamal の git submodule として固定**する（パス `external/simulator`。isa も `external/isa` の submodule。hamal の a81ad94 で入った）。
   - 更新は作者が手元で sim を使いながら適宜 submodule を bump する（Dependabot などの自動 bump はしない）。
   - hamal の `test.yml` も main ではなく submodule の sim を使うように変える（テストと bench の sim を一致させる）。
 - 方式は「片方ずつ変化」。sim 更新時に全履歴を再計測する方式は不採用。
@@ -58,12 +58,12 @@ A を選んだ理由（作者の判断）: Actions は concurrency で並ぶの�
 
 ### 計測対象と実行方法
 
-- minrt128 / minrt256 / minrt512。
-  - hamal に `minrt256.ml` は無いので bench 側で `let _ = rt 256 256 3 in ()` を生成する（hamal のテストには手を入れない）。128 と 512 は hamal の `test/minrt/minrt128.ml` / `minrt512.ml` を使う。
+- minrt128 / minrt256（512 は 2026-12-11 にやめた）。
+  - サイズ指定行（`let _ = rt 256 256 3 in ()` など）は bench 側で生成する（hamal に `minrt256.ml` は無い。hamal のテストには手を入れない）。
 - 入力プログラムは hamal の CI（`minrt.yml`）と同じく `runtime/prelude.ml` + `test/minrt/minrt.ml` + サイズ指定行を連結し、hamal でコンパイルして `isa asm` でアセンブルしたもの。
 - sim は `-t -j -i test/minrt/contest.sld` で実行する（命令ごとの回数・cycle 数は `-t` が必要）。出力 ppm は捨てる。
   - sim は `config/timing.cfg` をカレントディレクトリからの相対パスで読むので、submodule の `simulator` ディレクトリをカレントにして実行する（submodule の設定で測るため）。
-- `ISA_VERSION`: その commit の hamal の workflow（`.github/workflows/minrt.yml` の `env.ISA_VERSION`）から取る。無ければ `v0.1.0`。
+- isa: その commit の hamal の submodule `external/isa` でアセンブルし、その tag を記録する。submodule の無い古い commit は hamal の workflow（`.github/workflows/minrt.yml` の `env.ISA_VERSION`）から取る。無ければ `v0.1.0`。
 - 失敗（ビルド失敗、sim の exit ≠ 0、時間切れ）はサイズごとに skip する。1 サイズでも成功すればその点を記録し、全サイズ失敗なら何も記録しない。
 
 ### 記録するもの（1 点 1 ファイル）
@@ -77,8 +77,7 @@ bench の `data/<hamal の sha 40 桁>.json`:
   "isa": { "version": "v0.1.0" },
   "results": {            // 成功したサイズだけ
     "128": { /* sim の -j が出した JSON 全体 */ },
-    "256": { },
-    "512": { }
+    "256": { }
   }
 }
 ```
@@ -91,7 +90,7 @@ bench の `data/<hamal の sha 40 桁>.json`:
 
 - hamal の main への push で計測する（hamal の `bench.yml`）。`workflow_dispatch` で sha を指定した手動計測もできるようにする。
 - push が連続した場合はまとめる: concurrency を `group: bench`、`cancel-in-progress: false` にして「実行中 1 + 待ち 1（新しい待ちが古い待ちを置き換える）」。常に最新 commit が測られ、間の commit は抜ける。
-- 3 サイズは matrix で並列に測る（全体の時間は 512 で決まる。手元で約 42 分、GitHub ホストランナーで 1 時間超の見込み）。各 job に GitHub の上限 6 時間を下回る `timeout-minutes` を付ける。
+- 2 サイズは matrix で並列に測る（全体の時間は 256 で決まる。今の hamal で手元約 11 分）。各 job に `timeout-minutes` を付ける。
 - `bench.yml` は `test.yml` と別の workflow・別の concurrency にし、テストを待たせない。
 - bench への push は deploy key で行う。push が競合したら rebase して再試行する。
 
@@ -122,7 +121,7 @@ bench の `data/<hamal の sha 40 桁>.json`:
   - 情報を見るためのタブや切り替えは置かない。選んだ点の数字はすべて同時に見える。
   - 区画の中ではスクロールさせない。画面に収まらなければページごとスクロールし、余った高さはグラフが受け持つ。
   - 左の列が命令の内訳を 2 列で出せない幅（1140px 未満）では、グラフ・数字・命令の内訳を縦 1 列に並べる。13 インチの MacBook とスマホ（360px 以上）でも見る。
-- 1 度に 1 サイズだけ表示し、右上で minrt128 / 256 / 512 を切り替える（基本的に 1 サイズしか見ないため）。初期表示は 128。あるサイズで skip された点は、そのサイズのグラフに出ない。
+- 1 度に 1 サイズだけ表示し、右上で minrt128 / 256 を切り替える（基本的に 1 サイズしか見ないため）。初期表示は 128。あるサイズで skip された点は、そのサイズのグラフに出ない。
 - 遷移アニメーションを積極的に使う（作者の好み）: 縦軸の追従、選択線の移動、詳細欄の数値の数え上げ、棒の伸び縮み、行の並び替えなど。`prefers-reduced-motion` では止める。
 - ライト / ダークは OS の設定に従う。配色・書体・大きさは「見た目」の節。
 
@@ -140,7 +139,8 @@ bench の `data/<hamal の sha 40 桁>.json`:
 - 表示範囲の操作: **ピンチとドラッグ**（地図型）。
   - ピンチ（マウスは ⌘ / Ctrl + スクロール、Safari は gesture イベント）でカーソル位置を中心に拡大縮小、ドラッグか横スクロールで左右に移動（離した後に慣性）。縦スクロールはページのスクロールに渡す。ダブルクリックで全期間。
   - 横は操作に直結し、縦軸は新しい範囲へ約 0.3 秒で滑らかに追従する。
-  - 全期間・直近 2 段階へのボタンを置く（重要）。点数は実装時に実データの量を見て決める（モックでは 50 点 / 15 点。hamal の main は 11/20〜12/09 の 20 日で 49 commit）。点の総数がその数に満たないうちはボタンを出さない。
+  - 全期間に戻すボタンを置く（全期間を見ているあいだは押せない）。直近 n 点のボタンは置かない（2026-12-11 にやめた）。
+  - 操作の説明文は画面に出さない。
   - グラフの下に、全期間の中での表示範囲を示す細い帯を置く（操作はしない）。
   - 不採用: 範囲を選んで拡大（Grafana 型）、範囲バー。
 - 点の選択: クリックで選び、← → で隣の点へ（表示範囲の外に出たら範囲がついてくる）。初期表示は全期間で、最新の点を選んだ状態。
@@ -215,9 +215,11 @@ bench の `data/<hamal の sha 40 桁>.json`:
 
 ## 作者が手で行う準備
 
+手順は README の「公開の準備」。
+
 - GitHub に public の `cpuex26-5/bench` を作り、Pages の公開元を「GitHub Actions」にする。
 - deploy key の鍵を作り、bench と hamal に登録する。
-- hamal に simulator の submodule を入れる（その時点の sim の sha が、遡り計測で使う sim になる）。
+- ~~hamal に simulator の submodule を入れる~~（a81ad94 で入った。その sim `7c26750` が遡り計測で使う sim）。
 
 ## 実装する人に任せること
 

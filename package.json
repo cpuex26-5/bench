@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",
+    "measure": "node scripts/measure.ts",
     "aggregate": "node scripts/aggregate.ts",
     "demo": "node scripts/demo.ts"
   },

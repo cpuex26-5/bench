@@ -1,5 +1,6 @@
 // グラフ: cycle と instr count を「重ねて揃える」（対数、同じ縮尺、表示範囲の中で中央を揃える）。
 // 横は commit 順の等間隔。ピンチとドラッグで表示範囲を動かし、縦軸は約 0.3 秒で追従する。
+import { must, reducedMotion } from './dom.ts';
 import { escapeHtml, monthDay, sciHtml, sciSvg } from './format.ts';
 import type { Run } from './model.ts';
 
@@ -11,19 +12,13 @@ type SeriesKey = (typeof SERIES)[number]['key'];
 const valueOf = (r: Run, key: SeriesKey): number => (key === 'cycle' ? r.report.cycle_count : r.report.instr_count);
 const logOf = (r: Run, key: SeriesKey): number => Math.log(Math.max(1, valueOf(r, key)));
 
-// 直近ボタンの点数（点の総数がこれ以下なら出さない）
-export const PRESETS = ['all', 50, 15] as const;
-export type Preset = (typeof PRESETS)[number];
-const presetLabel = (p: Preset): string => (p === 'all' ? '全期間' : `直近 ${p} 点`);
-
 const MINSPAN = 5;
 // グラフの幅がこれ未満なら、左右の余白（目盛りの文字の分）を詰める
 const NARROW = 560;
 // 描く範囲の幅がこれ未満なら、凡例の「（左の目盛り）」を省く（目盛りの側は軸の色と凡例の位置でわかる）
 const LEGEND_SIDE = 380;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 // 時定数（ms）: 横、縦軸、選択線
-const tau = () => (reduced.matches ? { x: 1, y: 1, sel: 1 } : { x: 70, y: 95, sel: 55 });
+const tau = () => (reducedMotion.matches ? { x: 1, y: 1, sel: 1 } : { x: 70, y: 95, sel: 55 });
 
 export interface View { readonly a: number; readonly b: number }
 // 縦の範囲（対数）。表示範囲の中で両系列の中央を揃え、縦幅は広い方に合わせる
@@ -34,21 +29,17 @@ export interface PlotHooks {
 }
 
 export interface Plot {
-  // 系列を入れ替える（サイズの切り替え）。view が preset ならその範囲に、View ならその範囲にする
-  load(runs: readonly Run[], sel: number, view: View | Preset): void;
-  view(): { view: View; preset: Preset | null };
+  // 系列を入れ替える（サイズの切り替え）。view が null なら全期間
+  load(runs: readonly Run[], sel: number, view: View | null): void;
+  // 表示範囲。全期間なら null
+  view(): View | null;
 }
 
 export function createPlot(hooks: PlotHooks): Plot {
-  const $ = <E extends Element>(sel: string): E => {
-    const el = document.querySelector<E>(sel);
-    if (!el) throw new Error(`${sel} が無い`);
-    return el;
-  };
-  const svg = $<SVGSVGElement>('#main'), layer = $<SVGGElement>('#layer'), hit = $<SVGRectElement>('#hit');
-  const clip = $<SVGRectElement>('#clip rect'), ov = $<SVGSVGElement>('#ov'), ovl = $<SVGGElement>('#ovl');
-  const presetBox = $<HTMLElement>('#presets');
-  const rc = $<HTMLElement>('#rc'), ri = $<HTMLElement>('#ri'), rw = $<HTMLElement>('#rw');
+  const svg = must<SVGSVGElement>('#main'), layer = must<SVGGElement>('#layer'), hit = must<SVGRectElement>('#hit');
+  const clip = must<SVGRectElement>('#clip rect'), ov = must<SVGSVGElement>('#ov'), ovl = must<SVGGElement>('#ovl');
+  const full = must<HTMLButtonElement>('#full');
+  const rc = must<HTMLElement>('#rc'), ri = must<HTMLElement>('#ri'), rw = must<HTMLElement>('#rw');
 
   let runs: readonly Run[] = [];
   let n = 0, F0 = -0.5, F1 = -0.5;
@@ -83,18 +74,17 @@ export function createPlot(hooks: PlotHooks): Plot {
     a = Math.max(F0, Math.min(F1 - span, a));
     return { a, b: a + span };
   }
-  const presetView = (p: Preset): View => (p === 'all' ? { a: F0, b: F1 } : { a: n - p - 0.5, b: F1 });
-  function pressedPreset(): Preset | null {
-    return PRESETS.find(p => (p === 'all' || p < n) && Math.abs(presetView(p).a - xt.a) < 0.01 && Math.abs(F1 - xt.b) < 0.01) ?? null;
-  }
+  const isFull = (): boolean => Math.abs(xt.a - F0) < 0.01 && Math.abs(xt.b - F1) < 0.01;
   function setView(a: number, b: number, immediate: boolean): void {
     xt = clampView(a, b);
     if (immediate) x = { ...xt };
-    const on = pressedPreset();
-    presetBox.querySelectorAll<HTMLButtonElement>('button').forEach(btn => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.preset === String(on)));
-    });
+    // 全期間のボタンは、全期間を見ているあいだは押せない
+    full.disabled = isFull();
     kick();
+  }
+  function showAll(): void {
+    momentum = null;
+    setView(F0, F1, false);
   }
 
   // ---------- アニメーション ----------
@@ -354,7 +344,7 @@ export function createPlot(hooks: PlotHooks): Plot {
     else {
       const [t0, a0] = drag.hist[0]!, now = performance.now();
       const v = now - t0 > 5 ? (xt.a - a0) / (now - t0) : 0;
-      if (!reduced.matches && (Math.abs(v) * G.pw) / (xt.b - xt.a) > 0.15) momentum = { v };
+      if (!reducedMotion.matches && (Math.abs(v) * G.pw) / (xt.b - xt.a) > 0.15) momentum = { v };
     }
     drag = null;
     svg.classList.remove('grabbing');
@@ -366,7 +356,8 @@ export function createPlot(hooks: PlotHooks): Plot {
       kick();
     }
   });
-  hit.addEventListener('dblclick', () => setView(F0, F1, false));
+  hit.addEventListener('dblclick', showAll);
+  full.addEventListener('click', showAll);
   svg.addEventListener('wheel', e => {
     if (!n) return;
     const px = localX(e), span = xt.b - xt.a;
@@ -411,18 +402,6 @@ export function createPlot(hooks: PlotHooks): Plot {
     else if (sel > b - 0.5) setView(sel + 0.5 - (b - a), sel + 0.5, false);
   });
 
-  for (const p of PRESETS) {
-    const btn = document.createElement('button');
-    btn.dataset.preset = String(p);
-    btn.textContent = presetLabel(p);
-    btn.addEventListener('click', () => {
-      momentum = null;
-      const v = presetView(p);
-      setView(v.a, v.b, false);
-    });
-    presetBox.append(btn);
-  }
-
   // グラフの大きさは盤面の格子で決まる（命令の内訳の高さや書体の読み込みで変わる）ので、変わるたびに測り直す
   new ResizeObserver(() => {
     layout();
@@ -441,14 +420,9 @@ export function createPlot(hooks: PlotHooks): Plot {
       hover = null;
       momentum = null;
       ovCache = null;
-      // 点がその数に満たないうちは直近ボタンを出さない
-      presetBox.querySelectorAll<HTMLButtonElement>('button').forEach(btn => {
-        const p = btn.dataset.preset;
-        btn.hidden = p !== 'all' && Number(p) >= n;
-      });
-      const v = typeof view === 'object' ? view : presetView(view === 'all' || view < n ? view : 'all');
-      setView(v.a, v.b, true);
+      const { a, b } = view ?? { a: F0, b: F1 };
+      setView(a, b, true);
     },
-    view: () => ({ view: xt, preset: pressedPreset() }),
+    view: () => (isFull() ? null : xt),
   };
 }

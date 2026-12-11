@@ -32,6 +32,7 @@ for last; do :; done
 cp "$last" "${dir}/program"
 json=$(printf '%s\\n' "$@" | sed -n 's/^-j//p')
 cp "${dir}/report.json" "$json"
+printf '%s' "\${SIM_STDERR:-}" >&2
 exit \${SIM_EXIT:-0}`);
 });
 
@@ -48,6 +49,25 @@ test('compiles prelude + minrt + the size line and keeps the JSON the sim wrote'
 
 test('leaves no JSON when the sim exits non-zero', () => {
   const r = run({ SIM_EXIT: '2' });
+  expect(r.status).toBe(1);
+  expect(existsSync(join(dir, 'out/256.json'))).toBe(false);
+});
+
+test('rewrites the GNU syntax of an old hamal before isa asm', () => {
+  writeFileSync(join(dir, 'hamal/test/minrt/minrt.ml'), '.section\t.text\n.global\thamal_start\nhamal_start:\n\tj\tloop.3\nloop.3:\n');
+  const r = run();
+  expect(r.status).toBe(0);
+  expect(readFileSync(join(dir, 'program'), 'utf8')).toBe('(* prelude *)\nhamal_start:\n\tj\tloop_3\nloop_3:\nlet _ = rt 256 256 3 in ()\n');
+});
+
+test('keeps the JSON when the sim exits 2 only because the program exceeds the board IMEM', () => {
+  const r = run({ SIM_EXIT: '2', SIM_STDERR: 'warning: program is 74688 bytes, board IMEM is 65536 bytes; it would not fit on the board\n' });
+  expect(r.status).toBe(0);
+  expect(readFileSync(join(dir, 'out/256.json'), 'utf8')).toBe(readFileSync(fixture, 'utf8'));
+});
+
+test('leaves no JSON when the sim faults on a program over the board IMEM', () => {
+  const r = run({ SIM_EXIT: '2', SIM_STDERR: 'warning: program is 74688 bytes, board IMEM is 65536 bytes; it would not fit on the board\nbad instr, halting\nbacktrace:\n  #0  0x00000010 in 0x00000000\n' });
   expect(r.status).toBe(1);
   expect(existsSync(join(dir, 'out/256.json'))).toBe(false);
 });

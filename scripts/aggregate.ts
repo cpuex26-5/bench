@@ -6,9 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { aggregate } from '../src/aggregate.ts';
 import { DataFile } from '../src/schema.ts';
-import { writeSite } from './site.ts';
+import { aggregate, writeSite } from './site.ts';
 
 const { values: args } = parseArgs({
   options: {

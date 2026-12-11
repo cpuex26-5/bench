@@ -1,6 +1,6 @@
 # hamal の .github/workflows/bench.yml に置く（bench では使わない。ここに置くのは計測スクリプトと一緒に管理するため）。
-# hamal の main への push ごとに minrt128 / 256 / 512 を submodule の sim で計測し、結果を bench の data/ に push する。
-# 前提: hamal に simulator の submodule（パス simulator）、hamal の secret BENCH_DEPLOY_KEY（bench の書き込み可の deploy key の秘密鍵）。
+# hamal の main への push ごとに minrt128 / 256 を submodule（external/）の sim と isa で計測し、結果を bench の data/ に push する。
+# 前提: hamal の secret BENCH_DEPLOY_KEY（bench の書き込み可の deploy key の秘密鍵）。
 name: bench
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: 計測する hamal の commit（空なら main の先頭）。simulator の submodule を持つ commit に限る
+        description: 計測する hamal の commit（空なら main の先頭）。submodule（external/）を持つ commit に限る
         required: false
 
 # 実行中 1 + 待ち 1。新しい待ちが古い待ちを置き換えるので、常に最新の commit が測られ、間の commit は抜ける。
@@ -23,12 +23,12 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    # 512 は 1 時間超の見込み。GitHub の上限 6 時間を下回るところで打ち切る（打ち切ったサイズは skip）
-    timeout-minutes: 300
+    # minrt256 は手元（Apple M3）で約 11 分。遅いランナーや性能の後退に備えて余裕を持たせる（打ち切ったサイズは skip）
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        size: ['128', '256', '512']
+        size: ['128', '256']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,6 +51,17 @@ jobs:
           restore-keys: ${{ runner.os }}-ghc-9.14.1-
       - run: cabal update && cabal build exe:hamal
         working-directory: hamal
+      # isa は submodule の commit でビルドする（hamal の minrt.yml・test.yml と同じ）
+      - id: isa
+        run: echo "sha=$(git -C hamal rev-parse HEAD:external/isa)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: isa-cache
+        with:
+          path: hamal/external/isa/target/release/isa
+          key: ${{ runner.os }}-isa-${{ steps.isa.outputs.sha }}
+      - if: steps.isa-cache.outputs.cache-hit != 'true'
+        run: cargo build --release --locked --manifest-path hamal/external/isa/Cargo.toml
+      - run: make -C hamal/external/simulator CXX=clang++ sim
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: bench/package.json
@@ -61,21 +72,12 @@ jobs:
           cache-dependency-path: bench/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: bench
-      # ISA_VERSION はその commit の minrt.yml から取る（無ければ v0.1.0）
-      - run: echo "ISA_VERSION=$(node bench/scripts/measure.ts isa-version --hamal hamal)" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
-        id: isa-cache
-        with:
-          path: ~/.cargo/bin/isa
-          key: ${{ runner.os }}-isa-${{ env.ISA_VERSION }}
-      - if: steps.isa-cache.outputs.cache-hit != 'true'
-        run: cargo install --locked --git https://github.com/cpuex26-5/isa --tag "$ISA_VERSION"
-      - run: make -C hamal/simulator CXX=clang++ sim
       # sim が exit ≠ 0 ならこの step が失敗し、このサイズは記録されない
       - run: >-
           node bench/scripts/measure.ts run --hamal hamal
           --compiler "$(cd hamal && cabal list-bin exe:hamal)"
-          --sim hamal/simulator --size ${{ matrix.size }} --out results/${{ matrix.size }}.json
+          --isa hamal/external/isa/target/release/isa
+          --sim hamal/external/simulator --size ${{ matrix.size }} --out results/${{ matrix.size }}.json
       - uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.size }}
@@ -87,6 +89,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      # simulator と isa は submodule の commit から決める（中身の checkout は要らない）
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha || github.sha }}

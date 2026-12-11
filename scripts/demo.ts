@@ -2,9 +2,8 @@
 //   node scripts/demo.ts [--out public]
 // 本物のデータと同じ形（DataFile）で作り、本物と同じ集約処理を通す。
 import { parseArgs } from 'node:util';
-import { aggregate } from '../src/aggregate.ts';
 import { DataFile, SIZES, type SimReport, type Size } from '../src/schema.ts';
-import { writeSite } from './site.ts';
+import { aggregate, writeSite } from './site.ts';
 
 const { values: args } = parseArgs({ options: { out: { type: 'string', default: 'public' } } });
 
@@ -72,7 +71,7 @@ const REGRESS = ['feat: new register allocator (wip)', 'refactor: Emit.hs', 'fea
 const OTHER = ['fix', 'fix: wrong offset in closure', 'refactor: Liveness.hs', 'refactor: split Backend', 'chore: format',
   'test: add regression test', 'ci: cache cabal', 'fix: lint warnings', 'refactor: rename Inst', 'docs: README',
   'fix: x < y && y > z in fold'];
-const SCALE: Record<Size, readonly [number, number]> = { '128': [1, 1], '256': [3.985, 3.99], '512': [15.86, 15.93] };
+const SCALE: Record<Size, readonly [number, number]> = { '128': [1, 1], '256': [3.985, 3.99] };
 
 const CONFIG0 = { lat_IF: 1, lat_ID: 1, lat_alu: 1, lat_mem: 1, lat_WB: 1, lat_fadd: 4, lat_fmul: 2, lat_fdiv: 14,
   lat_fsqrt: 9, lat_fcmp: 1, lat_fcvt: 2, lat_fmv: 1, lat_fsgnj: 1, lat_mmio: 1, uart_byte_cycles: 6940,
@@ -119,10 +118,10 @@ const commits: Commit[] = [];
       if (rand() < 0.72) { instr *= 1 - g; subject = pick(PERF); } else { cpi = Math.max(1.14, cpi * (1 - g * 0.45)); subject = pick(SCHED); }
     } else if (r < 0.46) { instr *= 1 + 0.5 * base; subject = pick(REGRESS); }
     else { subject = pick(OTHER); plain = true; }
-    // 計測の失敗: 全サイズ（ビルド失敗など）か、512 だけ（時間切れ）
+    // 計測の失敗: 全サイズ（ビルド失敗など）か、256 だけ（時間切れ）
     const fail = plain ? rand() : 1;
     if (fail < 0.04) continue;
-    commits.push({ sha: hex40(), subject, ms, instr, cpi, sim, isa, config, sizes: fail < 0.1 ? ['128', '256'] : SIZES, k });
+    commits.push({ sha: hex40(), subject, ms, instr, cpi, sim, isa, config, sizes: fail < 0.1 ? ['128'] : SIZES, k });
   }
 }
 
@@ -160,7 +159,7 @@ function report(c: Commit, size: Size, first: boolean): SimReport {
       program_send: Math.round(cycle * 1.01) + 13_000_000,
       server_py_time: { clk: Math.round(seconds * c.config.clk_mhz * 1e6), seconds: +seconds.toFixed(4), clk_mhz: c.config.clk_mhz },
     }),
-    cache: rate(count(op => MEMORY.has(op)), Math.min(99.7, 98.2 + 0.35 * (1 - prog) + (c.config.cache_index_bits > 12 ? 0.4 : 0) - [0, 0.21, 0.63][s]!)),
+    cache: rate(count(op => MEMORY.has(op)), Math.min(99.7, 98.2 + 0.35 * (1 - prog) + (c.config.cache_index_bits > 12 ? 0.4 : 0) - [0, 0.21][s]!)),
     branch,
     instr,
     config: c.config,

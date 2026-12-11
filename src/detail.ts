@@ -1,25 +1,19 @@
 // 詳細欄: 選んだ点のスナップショット。右の列に見出し・主な数値・cache と分岐予測・実行環境・sim の設定、
 // 左下に命令の内訳。点を切り替えると数値は数え上げ、棒は伸び縮みし、順位が変わった行は滑って並び替わる。
 // 命令の内訳の列の数は、区画の幅に応じて CSS が決める（--ncol）。
+import { BRANCH_KINDS } from './consts.ts';
+import { must, reducedMotion } from './dom.ts';
 import { comma, digitHtml, escapeHtml, pctText, sciHtml } from './format.ts';
 import { KINDS, kindOf } from './kind.ts';
 import type { Run } from './model.ts';
-import { BRANCH_KINDS } from './consts.ts';
 import type { BranchKind, Rate } from './schema.ts';
 
 const HAMAL = 'https://github.com/cpuex26-5/hamal/commit/';
 const SIMULATOR = 'https://github.com/cpuex26-5/simulator/commit/';
 const MAXCOL = 3;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 const heading = (title: string, note = ''): string =>
   `<div class="hd"><span class="ht">${title}</span>${note ? `<span class="hn">${note}</span>` : ''}</div>`;
-
-function must<E extends Element>(root: ParentNode, sel: string): E {
-  const el = root.querySelector<E>(sel);
-  if (!el) throw new Error(`${sel} が無い`);
-  return el;
-}
 
 export interface Detail {
   render(run: Run, animate: boolean): void;
@@ -50,14 +44,14 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
     </div>
     <div class="cols" id="cols">${Array.from({ length: MAXCOL }, () => `<div class="mcol"><div class="mh"><span>#</span><span>命令</span><span class="r">割合</span><span class="r">回数</span></div></div>`).join('')}</div>`;
 
-  const dhead = must<HTMLElement>(nums, '#dhead');
-  const fc = must<HTMLElement>(nums, '#fc'), fcx = must<HTMLElement>(nums, '#fcx');
-  const fi = must<HTMLElement>(nums, '#fi'), fix = must<HTMLElement>(nums, '#fix');
-  const fipc = must<HTMLElement>(nums, '#fipc'), ft = must<HTMLElement>(nums, '#ft'), ftu = must<HTMLElement>(nums, '#ftu');
-  const rates = must<HTMLTableSectionElement>(nums, '#rates'), raw = must<HTMLAnchorElement>(nums, '#raw');
-  const env = must<HTMLTableElement>(nums, '#env'), cfg = must<HTMLTableElement>(nums, '#cfg');
-  const mixn = must<HTMLElement>(mix, '#mixn');
-  const grid = must<HTMLElement>(mix, '#cols');
+  const dhead = must<HTMLElement>('#dhead', nums);
+  const fc = must<HTMLElement>('#fc', nums), fcx = must<HTMLElement>('#fcx', nums);
+  const fi = must<HTMLElement>('#fi', nums), fix = must<HTMLElement>('#fix', nums);
+  const fipc = must<HTMLElement>('#fipc', nums), ft = must<HTMLElement>('#ft', nums), ftu = must<HTMLElement>('#ftu', nums);
+  const rates = must<HTMLTableSectionElement>('#rates', nums), raw = must<HTMLAnchorElement>('#raw', nums);
+  const env = must<HTMLTableElement>('#env', nums), cfg = must<HTMLTableElement>('#cfg', nums);
+  const mixn = must<HTMLElement>('#mixn', mix);
+  const grid = must<HTMLElement>('#cols', mix);
   const cols = [...grid.querySelectorAll<HTMLElement>('.mcol')];
   const rows = new Map<string, HTMLElement>();
   // 命令の行（多い順）と、それを配ったときの列の数
@@ -121,8 +115,8 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
     const set = (k: 'cache' | BranchKind, r: Rate): void => {
       const td = rates.querySelectorAll<HTMLElement>(`tr[data-k="${k}"] td`);
       const pct = r.total ? (r.hits / r.total) * 100 : null;
-      must<HTMLElement>(td[0]!, 'i').style.width = `${pct ?? 0}%`;
-      must<HTMLElement>(td[0]!, 'b').textContent = pct === null ? '—' : pct.toFixed(2);
+      must<HTMLElement>('i', td[0]!).style.width = `${pct ?? 0}%`;
+      must<HTMLElement>('b', td[0]!).textContent = pct === null ? '—' : pct.toFixed(2);
       td[1]!.innerHTML = digitHtml(r.hits);
       td[2]!.innerHTML = digitHtml(r.total);
     };
@@ -158,8 +152,8 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
     mixn.innerHTML = `全 <span class="nm">${ops.length}</span> 種、<span class="nm">${comma(total)}</span> 命令`;
     for (const { id } of KINDS) {
       const pct = total ? (ops.reduce((a, [op, v]) => a + (kindOf(op) === id ? v : 0), 0) / total) * 100 : 0;
-      must<HTMLElement>(mix, `.sb [data-k="${id}"]`).style.width = `${pct}%`;
-      must<HTMLElement>(mix, `.lg [data-k="${id}"] b`).textContent = pct.toFixed(1);
+      must<HTMLElement>(`.sb [data-k="${id}"]`, mix).style.width = `${pct}%`;
+      must<HTMLElement>(`.lg [data-k="${id}"] b`, mix).textContent = pct.toFixed(1);
     }
     // 順位が変わった行は滑って入れ替わる（FLIP）。列をまたぐ行も滑る
     const first = new Map([...rows].map(([op, r]) => [op, r.getBoundingClientRect()]));
@@ -175,10 +169,10 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
         r.innerHTML = `<span class="rk"></span><span class="n">${escapeHtml(op)}</span><span class="pc"><i></i><b></b><span class="u">%</span></span><span class="c"></span>`;
         rows.set(op, r);
       }
-      must<HTMLElement>(r, '.rk').textContent = String(rank + 1);
-      must<HTMLElement>(r, '.pc i').style.width = `${((v / max) * 100).toFixed(2)}%`;
-      must<HTMLElement>(r, '.pc b').textContent = pctText(total ? (v / total) * 100 : 0);
-      must<HTMLElement>(r, '.c').textContent = comma(v);
+      must<HTMLElement>('.rk', r).textContent = String(rank + 1);
+      must<HTMLElement>('.pc i', r).style.width = `${((v / max) * 100).toFixed(2)}%`;
+      must<HTMLElement>('.pc b', r).textContent = pctText(total ? (v / total) * 100 : 0);
+      must<HTMLElement>('.c', r).textContent = comma(v);
       return r;
     });
     place();
@@ -199,7 +193,7 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
 
   return {
     render(run, animate) {
-      const anim = animate && !reduced.matches;
+      const anim = animate && !reducedMotion.matches;
       dhead.innerHTML = `<div class="cm${anim ? ' swap' : ''}"><span class="msg">${escapeHtml(run.subject)}</span>
         <a class="sha" href="${HAMAL}${run.sha}" target="_blank" rel="noopener" title="GitHub で commit を開く"><code>${run.sha.slice(0, 7)}</code></a>
         ${run.simUpdated ? '<span class="tag">sim を更新</span>' : ''}</div>`;
