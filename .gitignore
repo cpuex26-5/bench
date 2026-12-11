@@ -3,5 +3,3 @@ dist/
 # 集約処理（pnpm aggregate）とデモ（pnpm demo）が書き出す。サイトに含めるが commit はしない
 public/bench.json
 public/data/
-.superpowers/
-.playwright-mcp/
