@@ -1,6 +1,6 @@
 # minrt bench 設計
 
-状態: **実装済み**（2026-12-10）。2026-12-11 に minrt512 と直近 n 点のボタン、グラフの操作の説明文をやめ、hamal の submodule の位置（`external/`）に合わせた。
+状態: **実装済み**（2026-12-10）。2026-12-11 に minrt512 と直近 n 点のボタン、グラフの操作の説明文をやめ、hamal の submodule の位置（`external/`）に合わせた。同日、遡り計測を終え、計測のスクリプトを bench から外した（計測は hamal の `bench.yml` だけで行う）。
 
 合意した画面のモックアップ: [2026-12-09-minrt-bench-mock.html](2026-12-09-minrt-bench-mock.html)（値は架空。ブラウザで開くと操作できる。見た目（配置・配色・書体・大きさ）、操作感、アニメーションの時定数などはこれを正とする。ただし 512 と直近ボタン、操作の説明文はモックより後にやめた）。
 
@@ -96,12 +96,12 @@ bench の `data/<hamal の sha 40 桁>.json`:
 
 ### 遡り計測（backfill）
 
-- 対象は `minrt.ml` が hamal に入った 2026-11-20（`9d885d7`）以降。それ以前は対象外。
-- 計測スクリプトは **bench に置く**（古い hamal の commit にはスクリプトが無く、minrt256 の生成も bench の役目のため）。hamal の `bench.yml` は bench を checkout してこのスクリプトを使う。
-- スクリプトは CI と手元の両方で動き、測る hamal の commit とサイズを任意に指定できる。手元では結果を `data/` に書き、作者が commit・push する。
-- 過去分は **submodule 導入時点の sim** で揃えて測る。submodule を持たない古い commit では、その sim の sha（bench に定数として置く）を使う。
-- まず各日の最後の commit（11 点）を手元で測り、余裕があれば残りを埋める。
-- 11/20〜11/29 01:04 の commit は minrt が通らない見込みで、多くは skip される。
+2026-12-11 に手元で 1 回だけ行い、終わった（13 点、minrt128 / 256）。計測のスクリプトは bench に置かない（今後の計測は hamal の `bench.yml` だけで行い、結果を bench に push する）。
+
+- 過去分は **submodule 導入時点の sim**（hamal の a81ad94 で入った simulator `7c26750`）と isa v0.1.0 で揃えて測った。
+- 対象は 0xaa を送り始めた `ca16e22`（11/29）から `27027ae`（12/11）までの first-parent の commit のうち、minrt128 のアセンブリが直前と変わったもの（sim は決定的なので、アセンブリが同じなら結果も同じ）。`ce21d30` は hamal が minrt128 のコンパイルで落ちる（`shortage of registers`）ので無い。
+- `78fd2a4`（chore: original asm）より前の hamal は GNU 形式のアセンブリを出すので、isa asm が読む形に書き換えてアセンブルした（`.section` / `.global` を消し、ラベルの `.` を `_` に）。`aa84575` の出力を書き換えたものは `78fd2a4` の出力とバイト単位で一致した。
+- 11/29〜12/06 の 5 点は、プログラムが実機の IMEM（64 KiB）を超えるという警告で sim が exit 2 になる。sim は最後まで走るので記録した（fault や UART の警告での exit 2 は記録しない）。
 
 ## データの集約と公開
 

@@ -1,7 +1,5 @@
 node_modules/
 dist/
-# 計測スクリプトの作業場所（hamal・simulator の worktree、isa、計測中の JSON）
-.cache/
 # 集約処理（pnpm aggregate）とデモ（pnpm demo）が書き出す。サイトに含めるが commit はしない
 public/bench.json
 public/data/
