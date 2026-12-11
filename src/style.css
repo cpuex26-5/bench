@@ -53,7 +53,7 @@ header .repo a { text-decoration-color:color-mix(in srgb, var(--ink2) 45%, trans
 .seg button { all:unset; cursor:pointer; padding:2px 12px; border-radius:4px; font-size:13px; color:var(--ink2); white-space:nowrap; transition:background-color .18s, color .18s, box-shadow .18s; }
 .seg button:disabled { cursor:default; opacity:.4; }
 .seg button[aria-pressed=true] { background:var(--bg); color:var(--ink); font-weight:600; box-shadow:0 0 0 1px var(--rule); }
-.seg button:focus-visible, .full:focus-visible, .raw:focus-visible, .sha:focus-visible { outline:2px solid var(--link); outline-offset:1px; }
+.seg button:focus-visible, .raw:focus-visible, .sha:focus-visible { outline:2px solid var(--link); outline-offset:1px; }
 header .seg { margin-left:auto; }
 
 /* グラフ。高さは盤面の格子で決める（size の container にして、中身の大きさを行の高さに効かせない）。
@@ -70,21 +70,16 @@ header .seg { margin-left:auto; }
 #main { display:block; width:100%; flex:1 1 auto; min-height:0; touch-action:pan-y; user-select:none; cursor:grab; }
 #main.grabbing { cursor:grabbing; }
 #ov { display:block; width:100%; height:30px; flex:none; margin-top:4px; }
-/* 全期間に戻すボタン。全期間を見ているあいだは押せない（薄く出す） */
-.full { all:unset; margin-left:auto; cursor:pointer; padding:2px 12px; border-radius:6px; background:var(--bg2); box-shadow:inset 0 0 0 1px var(--rule);
-  font-size:13px; color:var(--ink); white-space:nowrap; transition:opacity .18s, color .18s; }
-.full:disabled { cursor:default; color:var(--ink2); opacity:.45; }
-/* 幅が足りなければ 2 行に: 1 行目は凡例と値、2 行目はマウスを置いた点の commit と全期間のボタン */
+/* 幅が足りなければ 2 行に: 1 行目は凡例と値、2 行目はマウスを置いた点の commit */
 @container plot (width < 1100px) {
   .readout::after { content:""; flex-basis:100%; order:1; }
-  .readout .who, .full { order:2; }
+  .readout .who { order:2; }
 }
-/* 狭い画面: 凡例と値 / commit / sim の凡例と全期間のボタン。文字は軸に揃えず区画の端から */
+/* 狭い画面: 凡例と値 / commit / sim の凡例。文字は軸に揃えず区画の端から */
 @container plot (width < 560px) {
   .readout { gap:2px 14px; padding-left:var(--px); }
   .readout .who { flex-basis:100%; }
-  .readout .ks, .full { order:3; }
-  .full { padding:2px 9px; }
+  .readout .ks { order:3; }
 }
 svg text { font:11px var(--mono); fill:var(--ink2); }
 svg text.lg { font:var(--w-h) 13px var(--sans); fill:var(--ink); }
@@ -199,5 +194,5 @@ svg text.lg { font:var(--w-h) 13px var(--sans); fill:var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   .swap { animation:none; }
-  .seg button, .full, .cb i, .sb span, .mr .pc i { transition:none; }
+  .seg button, .cb i, .sb span, .mr .pc i { transition:none; }
 }

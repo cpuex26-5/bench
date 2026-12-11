@@ -38,7 +38,6 @@ export interface Plot {
 export function createPlot(hooks: PlotHooks): Plot {
   const svg = must<SVGSVGElement>('#main'), layer = must<SVGGElement>('#layer'), hit = must<SVGRectElement>('#hit');
   const clip = must<SVGRectElement>('#clip rect'), ov = must<SVGSVGElement>('#ov'), ovl = must<SVGGElement>('#ovl');
-  const full = must<HTMLButtonElement>('#full');
   const rc = must<HTMLElement>('#rc'), ri = must<HTMLElement>('#ri'), rw = must<HTMLElement>('#rw');
 
   let runs: readonly Run[] = [];
@@ -78,8 +77,6 @@ export function createPlot(hooks: PlotHooks): Plot {
   function setView(a: number, b: number, immediate: boolean): void {
     xt = clampView(a, b);
     if (immediate) x = { ...xt };
-    // 全期間のボタンは、全期間を見ているあいだは押せない
-    full.disabled = isFull();
     kick();
   }
   function showAll(): void {
@@ -357,7 +354,6 @@ export function createPlot(hooks: PlotHooks): Plot {
     }
   });
   hit.addEventListener('dblclick', showAll);
-  full.addEventListener('click', showAll);
   svg.addEventListener('wheel', e => {
     if (!n) return;
     const px = localX(e), span = xt.b - xt.a;
