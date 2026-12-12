@@ -125,8 +125,14 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
   }
 
   // 実行環境: 前の点から変わったものは「旧 → 新」を色付きで
+  // 手元で測った点は版を知らないので「—」
   function renderEnv(run: Run): void {
     const { env: cur, prev } = run;
+    raw.href = run.url;
+    if (!cur) {
+      env.innerHTML = '<tr><th>simulator</th><td>—</td></tr><tr><th>ISA</th><td>—</td></tr>';
+      return;
+    }
     const sim = (sha: string, cls = ''): string =>
       `<a href="${SIMULATOR}${sha}" target="_blank" rel="noopener" title="GitHub で commit を開く"><code class="${cls}">${sha.slice(0, 7)}</code></a>`;
     const simChanged = prev !== undefined && prev.simulator.sha !== cur.simulator.sha;
@@ -134,7 +140,6 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
     env.innerHTML =
       `<tr><th>simulator</th><td>${simChanged ? `${sim(prev.simulator.sha)} → ` : ''}${sim(cur.simulator.sha, simChanged ? 'chg' : '')}</td></tr>` +
       `<tr><th>ISA</th><td>${isaChanged ? `${escapeHtml(prev.isa.version)} → ` : ''}<span class="${isaChanged ? 'chg' : ''}">${escapeHtml(cur.isa.version)}</span></td></tr>`;
-    raw.href = `data/${run.sha}.json`;
   }
 
   // sim の設定: 値だけを 2 列で（項目の位置は固定なので、点を左右に動かせば変化がわかる）
@@ -195,7 +200,7 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
     render(run, animate) {
       const anim = animate && !reducedMotion.matches;
       dhead.innerHTML = `<div class="cm${anim ? ' swap' : ''}"><span class="msg">${escapeHtml(run.subject)}</span>
-        <a class="sha" href="${HAMAL}${run.sha}" target="_blank" rel="noopener" title="GitHub で commit を開く"><code>${run.sha.slice(0, 7)}</code></a>
+        ${run.sha ? `<a class="sha" href="${HAMAL}${run.sha}" target="_blank" rel="noopener" title="GitHub で commit を開く"><code>${run.sha.slice(0, 7)}</code></a>` : ''}
         ${run.simUpdated ? '<span class="tag">sim を更新</span>' : ''}</div>`;
       countUp(run, anim);
       renderRates(run);

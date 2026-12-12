@@ -3,3 +3,5 @@ dist/
 # 集約処理（pnpm aggregate）とデモ（pnpm demo）が書き出す。サイトに含めるが commit はしない
 public/bench.json
 public/data/
+# 手元で測った sim の JSON（local/<size>.json）。pnpm dev のときだけ最新の点の次に出す。commit はしない
+local/

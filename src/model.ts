@@ -1,15 +1,17 @@
 import type { Bench, Env, Size, SimReport } from './schema.ts';
 
-// 1 サイズの 1 点。ord は全サイズ共通の commit 順（集約 JSON の points の位置）
+// 1 サイズの 1 点。ord は全サイズ共通の commit 順（集約 JSON の points の位置）。
+// 手元で測った点（localRun）は commit を持たないので、sha と env が null
 export interface Run {
   readonly ord: number;
-  readonly sha: string;
+  readonly sha: string | null;
   readonly subject: string;
   readonly date: Date;
-  readonly env: Env;
+  readonly env: Env | null;
   readonly prev: Env | undefined;
   readonly simUpdated: boolean;
   readonly report: SimReport;
+  readonly url: string; // この点の JSON
 }
 
 // そのサイズで計測した点だけを commit 順に並べる（skip された点はそのサイズのグラフに出ない）
@@ -28,9 +30,26 @@ export function seriesOf(bench: Bench, size: Size): Run[] {
       prev,
       simUpdated: prev !== undefined && prev.simulator.sha !== p.simulator.sha,
       report,
+      url: `data/${p.hamal.sha}.json`,
     });
   });
   return runs;
+}
+
+// 手元で測った点。commit 順では最新の点の次に置く
+export function localRun(bench: Bench, report: SimReport, date: Date, url: string): Run {
+  const time = `${date.getMonth() + 1}/${date.getDate()} ${date.toTimeString().slice(0, 5)}`;
+  return {
+    ord: bench.points.length,
+    sha: null,
+    subject: `手元（${time} に計測）`,
+    date,
+    env: null,
+    prev: undefined,
+    simUpdated: false,
+    report,
+    url,
+  };
 }
 
 const ordOf = (runs: readonly Run[], i: number): number => runs[i]?.ord ?? 0;

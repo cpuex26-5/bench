@@ -294,7 +294,7 @@ export function createPlot(hooks: PlotHooks): Plot {
     if (!r) return;
     rc.innerHTML = sciHtml(valueOf(r, 'cycle'));
     ri.innerHTML = sciHtml(valueOf(r, 'instr'));
-    rw.innerHTML = `<code>${r.sha.slice(0, 7)}</code>　${escapeHtml(r.subject)}　${monthDay(r.date)}${r.simUpdated ? '　<span class="tag">sim を更新</span>' : ''}`;
+    rw.innerHTML = `${r.sha ? `<code>${r.sha.slice(0, 7)}</code>　` : ''}${escapeHtml(r.subject)}　${monthDay(r.date)}${r.simUpdated ? '　<span class="tag">sim を更新</span>' : ''}`;
   }
 
   function select(i: number): void {

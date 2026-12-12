@@ -41,3 +41,8 @@ scripts/
 data/              計測結果
 test/              テスト（vitest）
 ```
+
+### commit する前に手元の変更を見る
+
+`pnpm dev` のときだけ、`local/<size>.json` があれば、最新の点の次に「手元」の点として出す（`local/` は commit しない）。中身は sim の `-t -j` が出す JSON そのまま。
+hamal の test で書き出してから、ページを再読み込みする。

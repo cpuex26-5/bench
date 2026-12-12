@@ -1,21 +1,36 @@
+/// <reference types="vite/client" />
 import { SIZES } from './consts.ts';
 import { createDetail } from './detail.ts';
 import { must } from './dom.ts';
-import { nearestByOrd, remapIndex, seriesOf, type Run } from './model.ts';
+import { localRun, nearestByOrd, remapIndex, seriesOf, type Run } from './model.ts';
 import { createPlot } from './plot.ts';
-import type { Bench, Size } from './schema.ts';
+import type { Bench, SimReport, Size } from './schema.ts';
 
 const state = must<HTMLElement>('#state');
 
-async function load(): Promise<Bench> {
+// pnpm dev のときだけ、手元で測った sim の JSON（local/<size>.json）を最新の点の次に出す。
+// Accept を JSON に限るのは、無いファイルに dev server が index.html を返さないように
+async function loadLocal(bench: Bench, size: Size): Promise<Run | null> {
+  if (!import.meta.env.DEV) return null;
+  const url = `local/${size}.json`;
+  const res = await fetch(url, { cache: 'no-cache', headers: { Accept: 'application/json' } });
+  if (!res.ok) return null;
+  const modified = res.headers.get('last-modified');
+  return localRun(bench, (await res.json()) as SimReport, modified ? new Date(modified) : new Date(), url);
+}
+
+async function load(): Promise<Record<Size, Run[]>> {
   const res = await fetch('bench.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`bench.json: ${res.status}`);
   // 集約時にスキーマで検査済み
-  return (await res.json()) as Bench;
+  const bench = (await res.json()) as Bench;
+  return Object.fromEntries(await Promise.all(SIZES.map(async s => {
+    const local = await loadLocal(bench, s);
+    return [s, local ? [...seriesOf(bench, s), local] : seriesOf(bench, s)];
+  }))) as Record<Size, Run[]>;
 }
 
-function start(bench: Bench): void {
-  const series = Object.fromEntries(SIZES.map(s => [s, seriesOf(bench, s)])) as Record<Size, Run[]>;
+function start(series: Record<Size, Run[]>): void {
   // 初期表示は 128。128 に点が無ければ点のある最初のサイズ
   const initial = SIZES.find(s => series[s].length);
   if (!initial) {

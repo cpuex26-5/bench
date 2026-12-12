@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { aggregate } from '../scripts/site.ts';
-import { nearestByOrd, remapIndex, seriesOf } from '../src/model.ts';
+import { localRun, nearestByOrd, remapIndex, seriesOf } from '../src/model.ts';
 import { DataFile, type Size } from '../src/schema.ts';
 
 const report = JSON.parse(readFileSync(new URL('./fixtures/sim-report.json', import.meta.url), 'utf8'));
@@ -21,11 +21,18 @@ const bench = aggregate(
 
 describe('seriesOf', () => {
   test('keeps only the points measured in the size, with their commit order', () => {
-    expect(seriesOf(bench, '256').map(r => [r.sha[0], r.ord])).toEqual([['a', 0], ['c', 2], ['e', 4]]);
+    expect(seriesOf(bench, '256').map(r => [r.sha?.[0], r.ord])).toEqual([['a', 0], ['c', 2], ['e', 4]]);
   });
   test('marks a sim update against the previous point of the same size', () => {
     expect(seriesOf(bench, '128').map(r => r.simUpdated)).toEqual([false, false, false, true, false]);
     expect(seriesOf(bench, '256').map(r => r.simUpdated)).toEqual([false, false, true]);
+  });
+});
+
+describe('localRun', () => {
+  test('comes right after the latest commit, without a commit or versions', () => {
+    const r = localRun(bench, report, new Date(2026, 11, 12, 18, 5), 'local/128.json');
+    expect([r.ord, r.sha, r.env, r.subject]).toEqual([5, null, null, '手元（12/12 18:05 に計測）']);
   });
 });
 
