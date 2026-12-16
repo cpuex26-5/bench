@@ -1,0 +1,233 @@
+{
+  "hamal": {
+    "sha": "0840ab0fdf1a2fd946d035f7a11006833cdd9c4f",
+    "committedAt": "2026-12-16T19:01:01+09:00",
+    "subject": "perf: combine"
+  },
+  "simulator": {
+    "sha": "f1fc6fa10a71e57efbd420bb2c790d1f58881047"
+  },
+  "isa": {
+    "version": "v0.2.0"
+  },
+  "results": {
+    "128": {
+      "instr_count": 2215856816,
+      "cycle_count": 4868355072,
+      "uart_drained": 4868404728,
+      "program_send": 23142400,
+      "server_py_time": {
+        "clk": 4891547128,
+        "seconds": 61.1443,
+        "clk_mhz": 80
+      },
+      "cache": {
+        "hits": 912275086,
+        "total": 946075715,
+        "percent": 96.43
+      },
+      "branch": {
+        "branch": {
+          "hits": 157464893,
+          "total": 204432278,
+          "percent": 77.03
+        },
+        "jal": {
+          "hits": 106031037,
+          "total": 118860865,
+          "percent": 89.21
+        },
+        "return": {
+          "hits": 61934816,
+          "total": 70629094,
+          "percent": 87.69
+        }
+      },
+      "instr": {
+        "lw": 406357201,
+        "addi": 357813213,
+        "flw": 271564731,
+        "sw": 228954060,
+        "jal": 118860865,
+        "fmul.s": 117809761,
+        "slli": 107200382,
+        "beq": 76597966,
+        "bne": 72709008,
+        "jalr": 70629094,
+        "add": 64958218,
+        "fadd.s": 59662718,
+        "fsub.s": 54593929,
+        "fblt": 43892259,
+        "flui": 43192703,
+        "fsw": 39355943,
+        "fsgnjx.s": 25994772,
+        "fsgnj.s": 10642824,
+        "flhi": 9265597,
+        "fbeq": 7607747,
+        "xori": 6464596,
+        "flt.s": 5776894,
+        "feq.s": 3582659,
+        "fsqrt.s": 2198096,
+        "xor": 2081754,
+        "bge": 2075115,
+        "fsgnjn.s": 2043586,
+        "blt": 1544763,
+        "fdiv.s": 1521141,
+        "sub": 370466,
+        "lui": 250759,
+        "floor": 193612,
+        "fcvt.w.s": 49152,
+        "fmv.x.w": 19024,
+        "fcvt.s.w": 16573,
+        "fbne": 5418,
+        "fmv.w.x": 212,
+        "srai": 2,
+        "fbge": 2,
+        "ebreak": 1
+      },
+      "config": {
+        "lat_IF": 1,
+        "lat_ID": 1,
+        "lat_alu": 1,
+        "lat_mem": 1,
+        "lat_WB": 1,
+        "lat_fadd": 3,
+        "lat_fmul": 1,
+        "lat_fdiv": 2,
+        "lat_fsqrt": 2,
+        "lat_fcmp": 1,
+        "lat_fcvt": 2,
+        "lat_fmv": 1,
+        "lat_fsgnj": 1,
+        "lat_floor": 2,
+        "lat_fbranch": 2,
+        "lat_mmio": 1,
+        "uart_byte_cycles": 800,
+        "uart_rx_fifo": 2048,
+        "uart_tx_fifo": 256,
+        "server_delay": 0,
+        "clk_mhz": 80,
+        "miss_penalty": 42,
+        "forward": 1,
+        "load_forward": 0,
+        "cache_ways": 1,
+        "cache_offset_bits": 4,
+        "cache_index_bits": 11,
+        "bp_enable": 1,
+        "use_gshare": 1,
+        "ghr_width": 8,
+        "ras_enable": 1,
+        "ras_depth": 32
+      }
+    },
+    "256": {
+      "instr_count": 7186924536,
+      "cycle_count": 16348389654,
+      "uart_drained": 16348490250,
+      "program_send": 23142400,
+      "server_py_time": {
+        "clk": 16371632650,
+        "seconds": 204.6454,
+        "clk_mhz": 80
+      },
+      "cache": {
+        "hits": 2947889105,
+        "total": 3068558970,
+        "percent": 96.07
+      },
+      "branch": {
+        "branch": {
+          "hits": 509608880,
+          "total": 662641833,
+          "percent": 76.91
+        },
+        "jal": {
+          "hits": 343968621,
+          "total": 385911243,
+          "percent": 89.13
+        },
+        "return": {
+          "hits": 200635442,
+          "total": 229120676,
+          "percent": 87.57
+        }
+      },
+      "instr": {
+        "lw": 1317002393,
+        "addi": 1161053395,
+        "flw": 881952287,
+        "sw": 741091039,
+        "jal": 385911243,
+        "fmul.s": 381888542,
+        "slli": 347393864,
+        "beq": 248599711,
+        "bne": 235186338,
+        "jalr": 229120676,
+        "add": 210481632,
+        "fadd.s": 193590360,
+        "fsub.s": 177572572,
+        "fblt": 141525619,
+        "flui": 139495808,
+        "fsw": 129134346,
+        "fsgnjx.s": 83887538,
+        "fsgnj.s": 34697373,
+        "flhi": 30105399,
+        "fbeq": 24523332,
+        "xori": 20778704,
+        "flt.s": 18821922,
+        "feq.s": 11427172,
+        "bge": 7101098,
+        "xor": 6869435,
+        "fsqrt.s": 6838455,
+        "fsgnjn.s": 6785162,
+        "blt": 5700315,
+        "fdiv.s": 5069931,
+        "sub": 1428025,
+        "lui": 999333,
+        "floor": 596333,
+        "fcvt.w.s": 196608,
+        "fcvt.s.w": 65853,
+        "fmv.x.w": 27088,
+        "fbne": 5418,
+        "fmv.w.x": 212,
+        "srai": 2,
+        "fbge": 2,
+        "ebreak": 1
+      },
+      "config": {
+        "lat_IF": 1,
+        "lat_ID": 1,
+        "lat_alu": 1,
+        "lat_mem": 1,
+        "lat_WB": 1,
+        "lat_fadd": 3,
+        "lat_fmul": 1,
+        "lat_fdiv": 2,
+        "lat_fsqrt": 2,
+        "lat_fcmp": 1,
+        "lat_fcvt": 2,
+        "lat_fmv": 1,
+        "lat_fsgnj": 1,
+        "lat_floor": 2,
+        "lat_fbranch": 2,
+        "lat_mmio": 1,
+        "uart_byte_cycles": 800,
+        "uart_rx_fifo": 2048,
+        "uart_tx_fifo": 256,
+        "server_delay": 0,
+        "clk_mhz": 80,
+        "miss_penalty": 42,
+        "forward": 1,
+        "load_forward": 0,
+        "cache_ways": 1,
+        "cache_offset_bits": 4,
+        "cache_index_bits": 11,
+        "bp_enable": 1,
+        "use_gshare": 1,
+        "ghr_width": 8,
+        "ras_enable": 1,
+        "ras_depth": 32
+      }
+    }
+  }
+}
