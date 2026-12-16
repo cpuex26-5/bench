@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { comma, digitSplit, pctText, sciParts } from '../src/format.ts';
+import { comma, pctText, sciParts } from '../src/format.ts';
 
 describe('sciParts', () => {
   test('gives a 4-significant-digit mantissa and the exponent', () => {
@@ -16,18 +16,6 @@ describe('sciParts', () => {
 describe('comma', () => {
   test('groups digits by three', () => {
     expect(comma(6107182165)).toBe('6,107,182,165');
-  });
-});
-
-describe('digitSplit', () => {
-  test('keeps at least the top three digits strong', () => {
-    expect(digitSplit(6107182165)).toEqual(['6,107', ',182,165']);
-    expect(digitSplit(14366865)).toEqual(['14,366', ',865']);
-    expect(digitSplit(521383)).toEqual(['521', ',383']);
-  });
-  test('leaves nothing dim for three digits or fewer', () => {
-    expect(digitSplit(999)).toEqual(['999', '']);
-    expect(digitSplit(2)).toEqual(['2', '']);
   });
 });
 

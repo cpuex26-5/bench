@@ -3,7 +3,7 @@
 // 命令の内訳の列の数は、区画の幅に応じて CSS が決める（--ncol）。
 import { BRANCH_KINDS } from './consts.ts';
 import { must, reducedMotion } from './dom.ts';
-import { comma, digitHtml, escapeHtml, pctText, sciHtml } from './format.ts';
+import { comma, escapeHtml, pctText, sciHtml } from './format.ts';
 import { KINDS, kindOf } from './kind.ts';
 import type { Run } from './model.ts';
 import type { BranchKind, Rate } from './schema.ts';
@@ -117,8 +117,8 @@ export function createDetail(nums: HTMLElement, mix: HTMLElement): Detail {
       const pct = r.total ? (r.hits / r.total) * 100 : null;
       must<HTMLElement>('i', td[0]!).style.width = `${pct ?? 0}%`;
       must<HTMLElement>('b', td[0]!).textContent = pct === null ? '—' : pct.toFixed(2);
-      td[1]!.innerHTML = digitHtml(r.hits);
-      td[2]!.innerHTML = digitHtml(r.total);
+      td[1]!.textContent = comma(r.hits);
+      td[2]!.textContent = comma(r.total);
     };
     set('cache', cache);
     for (const k of kinds) set(k, branch[k]!);

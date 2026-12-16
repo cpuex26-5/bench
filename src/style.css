@@ -136,7 +136,6 @@ svg text.lg { font:var(--w-h) 13px var(--sans); fill:var(--ink); }
 .tb .r { text-align:right; }
 .tb td.r { font-family:var(--mono); }
 .u { font-family:var(--sans); color:var(--ink2); font-size:.86em; margin-left:.2em; }
-.lo { color:var(--ink2); }
 .rt th, .rt td { font-size:calc(var(--fs) + 1.5px); }
 .rt tbody tr:not(.grp) + tr > * { border-top:1px solid var(--rule3); }
 .rt tr.grp th { font-size:12px; font-weight:600; color:var(--ink2); padding-top:9px; }

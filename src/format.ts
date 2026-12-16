@@ -13,16 +13,6 @@ export function sciParts(v: number, digits = 3): { mantissa: string; exponent: n
 
 export const comma = (v: number): string => Math.round(v).toLocaleString('en-US');
 
-// 大きな整数を、濃く出す上の桁（3 桁以上）と薄く出す残りの桁に分ける
-export function digitSplit(v: number): [string, string] {
-  const groups = comma(v).split(',');
-  let k = 1;
-  let digits = groups[0]?.length ?? 0;
-  while (digits < 3 && k < groups.length) digits += groups[k++]?.length ?? 0;
-  const rest = groups.slice(k);
-  return [groups.slice(0, k).join(','), rest.length ? `,${rest.join(',')}` : ''];
-}
-
 // 割合（%）: 1 % 以上は小数 1 桁、1 % 未満は小数 2 桁、0.01 % 未満は「<0.01」
 export const pctText = (p: number): string => (p >= 1 ? p.toFixed(1) : p >= 0.01 ? p.toFixed(2) : '<0.01');
 
@@ -41,9 +31,4 @@ export function sciHtml(v: number): string {
 export function sciSvg(v: number): string {
   const { mantissa, exponent } = sciParts(v);
   return `${+mantissa}×10<tspan dy="-.42em" font-size=".74em">${exponent}</tspan>`;
-}
-
-export function digitHtml(v: number): string {
-  const [hi, lo] = digitSplit(v);
-  return lo ? `${hi}<span class="lo">${lo}</span>` : hi;
 }
